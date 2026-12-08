@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#4c51bf">
+  <meta name="theme-color" content="#5b4bdb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Lernapp">
   <title>Lernapp</title>
-  <meta name="claude:search" content="Eine einfache Lern-App mit Karteikarten nach dem SM-2-Prinzip. Man lädt ein Kartenset per JSON-Datei, deckt Fragen auf und bewertet sie mit Nochmal, Schwer, Gut oder Leicht. Ähnlich wie Anki oder Karteikarten-Apps.">
+  <meta name="claude:search" content="Eine Lern-App mit Karteikarten nach dem SM-2-Prinzip, Quiz und einem Zuordnen-Spiel. Kartensets werden per JSON-Datei hochgeladen und in einer Bibliothek als Kacheln angezeigt. Ähnlich wie Quizlet oder Anki.">
   <style>
     :root {
       --bg: #f4f1ff;
@@ -35,7 +35,7 @@
       }
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; }
+    html, body { min-height: 100%; }
     body {
       margin: 0;
       font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif;
@@ -45,55 +45,82 @@
       -webkit-font-smoothing: antialiased;
     }
     main {
-      max-width: 560px;
-      min-height: 100%;
+      max-width: 720px;
+      min-height: 100vh;
       margin: 0 auto;
-      padding: calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
+      gap: 16px;
     }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-    h1 { font-size: 1.4rem; margin: 0; letter-spacing: -0.01em; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; }
+    h2 { font-size: 1.15rem; margin: 0; }
     .badge {
       font-size: .85rem; font-weight: 600; color: var(--accent);
       background: var(--card); border-radius: 999px; padding: 6px 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,.06);
     }
     .muted { color: var(--muted); font-size: .92rem; }
-    .progress { height: 8px; background: var(--card); border-radius: 999px; overflow: hidden; margin-bottom: 20px; }
+    .fehler { color: var(--again); font-size: .92rem; min-height: 1em; margin: 0; }
+    .hidden { display: none !important; }
+
+    button, .button {
+      font: inherit; border: 0; cursor: pointer;
+      border-radius: 14px; padding: 14px 16px; font-weight: 600; font-size: 1rem;
+      background: var(--accent); color: #fff; text-align: center;
+      transition: transform .08s ease, opacity .2s;
+    }
+    button:active { transform: scale(.97); }
+    button:disabled { cursor: default; }
+    .sekundaer { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .gefahr { background: var(--again); }
+    .wide { width: 100%; font-size: 1.05rem; }
+    .zeile { display: flex; gap: 10px; flex-wrap: wrap; }
+    .zeile > * { flex: 1; min-width: 140px; }
+
+    .label-knopf {
+      display: inline-block; background: var(--accent); color: #fff; border-radius: 14px;
+      padding: 12px 16px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .label-knopf input { display: none; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+    .tile {
+      display: flex; flex-direction: column; gap: 6px; text-align: left;
+      background: var(--card); color: var(--fg); border-radius: var(--radius);
+      padding: 18px; box-shadow: 0 6px 20px rgba(60,40,140,.10);
+    }
+    .tile-fach { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); font-weight: 700; }
+    .tile-titel { font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
+    .progress { height: 8px; background: var(--accent-soft); border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #a78bfa); transition: width .3s ease; }
+
+    .leer {
+      background: var(--card); border-radius: var(--radius); padding: 28px 22px; text-align: center;
+      box-shadow: 0 6px 20px rgba(60,40,140,.10);
+    }
+    .big { font-size: 2.4rem; margin: 0 0 8px; }
 
     .card {
       background: var(--card);
       border-radius: var(--radius);
       box-shadow: 0 10px 30px rgba(60, 40, 140, .12);
       padding: 28px 24px;
-      min-height: 260px;
+      min-height: 240px;
       display: flex; flex-direction: column; justify-content: center;
       text-align: center;
     }
     .kategorie { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: 12px; font-weight: 700; }
-    .frage { font-size: 1.35rem; line-height: 1.35; font-weight: 600; }
+    .frage { font-size: 1.3rem; line-height: 1.35; font-weight: 600; }
     .antwort {
-      margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line);
-      font-size: 1.15rem; line-height: 1.45;
+      margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line);
+      font-size: 1.1rem; line-height: 1.45;
     }
+    .balken-oben { height: 8px; background: var(--card); border-radius: 999px; overflow: hidden; }
+    .balken-oben > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #a78bfa); transition: width .3s ease; }
 
-    button {
-      font: inherit; border: 0; cursor: pointer;
-      border-radius: 14px; padding: 16px; font-weight: 600; font-size: 1rem;
-      background: var(--accent); color: #fff;
-      transition: transform .08s ease, opacity .2s;
-    }
-    button:active { transform: scale(.97); }
-    button.sekundaer { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-    .option { display: block; width: 100%; margin-top: 10px; text-align: left; background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-    .option:disabled { opacity: 1; }
-    .option.richtig { background: var(--good); color: #fff; }
-    .option.falsch { background: var(--again); color: #fff; }
-    .wide { width: 100%; margin-top: 20px; font-size: 1.1rem; }
-
-    .bewertung { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+    .bewertung { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .bewertung button { padding: 14px 6px; color: #fff; font-size: .95rem; }
     .bewertung .again { background: var(--again); }
     .bewertung .hard { background: var(--hard); }
@@ -101,18 +128,24 @@
     .bewertung .easy { background: var(--easy); }
     .bewertung small { display: block; font-weight: 400; opacity: .85; font-size: .72rem; margin-top: 2px; }
 
-    .start, .fertig {
-      flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; text-align: center;
+    .optionen { display: flex; flex-direction: column; gap: 10px; }
+    .option { text-align: left; background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .option:disabled { opacity: 1; }
+    .option.richtig { background: var(--good); color: #fff; }
+    .option.falsch { background: var(--again); color: #fff; }
+
+    .spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .spalten > div { display: flex; flex-direction: column; gap: 10px; }
+    .pair {
+      background: var(--card); color: var(--fg); text-align: left; font-weight: 500; font-size: .95rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08); min-height: 64px; line-height: 1.3;
     }
-    .start .card, .fertig .card { min-height: 0; }
-    .import-label {
-      display: block; background: var(--accent); color: #fff; border-radius: 14px;
-      padding: 16px; font-weight: 600; cursor: pointer;
-    }
-    .import-label input { display: none; }
-    .fuss { margin-top: auto; padding-top: 24px; display: flex; justify-content: center; }
-    .hidden { display: none !important; }
-    .big { font-size: 2.6rem; margin: 0; }
+    .pair:disabled { opacity: .55; }
+    .pair.gewaehlt { outline: 3px solid var(--accent); }
+    .pair.richtig { background: var(--good); color: #fff; opacity: 1; }
+    .pair.falsch { background: var(--again); color: #fff; }
+
+    .fertig-box { margin-top: auto; }
   </style>
 </head>
 <body>
@@ -122,20 +155,45 @@
     <span class="badge hidden" id="badge"></span>
   </header>
 
-  <section id="start" class="start">
-    <div class="card">
-      <p class="big">📚</p>
-      <p class="muted">Lade ein Kartenset (JSON), um zu beginnen.</p>
+  <!-- Bibliothek -->
+  <section id="bib" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+    <div class="zeile" style="align-items:center; justify-content:space-between;">
+      <h2>Meine Sets</h2>
+      <label class="label-knopf">+ Set hinzufügen
+        <input type="file" id="import" accept=".json,application/json">
+      </label>
     </div>
-    <label class="import-label">
-      Kartenset laden
-      <input type="file" id="import" accept="application/json,.json">
-    </label>
+    <p class="fehler" id="meldung"></p>
+    <div class="leer hidden" id="leer">
+      <p class="big">📚</p>
+      <p class="muted">Noch keine Sets. Lade eine JSON-Datei mit "+ Set hinzufügen".</p>
+    </div>
+    <div class="grid" id="sets"></div>
   </section>
 
-  <section id="lernen" class="hidden">
-    <div class="progress"><div id="balken"></div></div>
-    <div class="muted" id="deckname" style="margin-bottom:12px"></div>
+  <!-- Detail eines Sets -->
+  <section id="detail" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+    <button class="sekundaer" id="detail-zurueck" style="align-self:flex-start;">← Alle Sets</button>
+    <div>
+      <h2 id="detail-titel"></h2>
+      <p class="muted" id="detail-info"></p>
+    </div>
+    <div class="zeile">
+      <button id="btn-lernen">Lernen</button>
+      <button id="btn-zuordnen">Zuordnen (Spiel)</button>
+    </div>
+    <div class="zeile">
+      <button class="sekundaer" id="btn-loeschen">Set löschen</button>
+    </div>
+  </section>
+
+  <!-- Lernen -->
+  <section id="lernen" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+    <div class="zeile" style="justify-content:space-between; align-items:center;">
+      <button class="sekundaer" id="lernen-zurueck" style="flex:0; min-width:0;">← Zurück</button>
+      <span class="muted" id="lernen-titel"></span>
+    </div>
+    <div class="balken-oben"><div id="balken"></div></div>
     <div class="card">
       <div class="kategorie" id="fach"></div>
       <div class="frage" id="frage"></div>
@@ -152,18 +210,29 @@
     </div>
   </section>
 
-  <section id="fertig" class="fertig hidden">
-    <div class="card">
-      <p class="big">🎉</p>
-      <p class="frage" id="fertig-text">Alle Karten für heute erledigt.</p>
-      <p class="muted" id="fertig-next"></p>
+  <!-- Zuordnen-Spiel -->
+  <section id="zuordnen" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+    <div class="zeile" style="justify-content:space-between; align-items:center;">
+      <button class="sekundaer" id="zuordnen-zurueck" style="flex:0; min-width:0;">← Zurück</button>
+      <span class="muted" id="zuordnen-status"></span>
     </div>
-    <button class="wide" id="ueben" style="margin-top:0">Trotzdem weiter üben</button>
+    <p class="muted" style="margin:0;">Tippe links einen Begriff und rechts die passende Antwort.</p>
+    <div class="spalten">
+      <div id="links"></div>
+      <div id="rechts"></div>
+    </div>
   </section>
 
-  <div class="fuss">
-    <button class="sekundaer hidden" id="zurueck-start">Anderes Set laden</button>
-  </div>
+  <!-- Fertig (Lernen oder Spiel) -->
+  <section id="fertig" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+    <div class="card">
+      <p class="big">🎉</p>
+      <p class="frage" id="fertig-text"></p>
+      <p class="muted" id="fertig-next"></p>
+    </div>
+    <button class="wide" id="ueben">Trotzdem weiter üben</button>
+    <button class="wide sekundaer" id="fertig-zurueck">← Zurück zum Set</button>
+  </section>
 </main>
 <script type="module">
 // Spaced-Repetition-Kern nach SM-2 (Anki-Prinzip). Reine Funktionen, ohne DOM, damit testbar.
@@ -211,43 +280,91 @@ function isDue(state, now = Date.now()) {
 }
 
 
-const STORAGE_KEY = "lernapp.fortschritt.v1";
-const $ = (id) => document.getElementById(id);
-
 // Kartentypen:
 //   "karte" (Standard): frage + antwort, Bewertung mit 4 Stufen
-//   "quiz": frage + optionen[] + loesung (Index, bei 0 beginnend) + optional erklaerung
-let deck = null;        // { name, fach, karten: [...] }
-let queue = [];         // Karten-IDs, aktuelle Karte ist queue[0]
-let total = 0;          // Anzahl Karten in dieser Sitzung (für den Balken)
-let done = 0;           // bereits bewertete Karten dieser Sitzung
-let uebenModus = false; // true = "Trotzdem weiter üben" ignoriert Fälligkeit
-let aktuelle = null;    // aktuell angezeigte Karte
-let quizBeantwortet = false;
-let progress = loadProgress(); // { [kartenId]: state }
+//   "quiz": frage + optionen[] + loesung (Index ab 0) + optional erklaerung
+// Sets liegen in der Bibliothek (localStorage). Kartenmit-IDs müssen über alle Sets eindeutig sein.
 
-function loadProgress() {
+const PROGRESS_KEY = "lernapp.fortschritt.v1";
+const SETS_KEY = "lernapp.sets.v1";
+const $ = (id) => document.getElementById(id);
+
+let sets = loadJSON(SETS_KEY);       // { [setId]: { data, addedAt } }
+let progress = loadJSON(PROGRESS_KEY); // { [kartenId]: srsState }
+
+let aktuelleSetId = null;
+let deck = null;
+let queue = [];
+let total = 0;
+let done = 0;
+let uebenModus = false;
+let aktuelle = null;
+let quizBeantwortet = false;
+
+// Zuordnen-Spiel
+let restKarten = [];
+let gewaehlt = null;
+let fehlerZaehler = 0;
+
+// ---------- Hilfsfunktionen ----------
+
+function loadJSON(key) {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
+    return JSON.parse(localStorage.getItem(key)) ?? {};
   } catch {
     return {};
   }
 }
 
-function saveProgress() {
+function saveJSON(key, value) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Speicher nicht verfügbar: Lernen funktioniert trotzdem, nur ohne Speicherung.
+    meldung("Speicher ist voll oder nicht verfügbar.");
   }
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function shuffle(liste) {
+  const a = [...liste];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function slug(text) {
+  return (text ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || `set-${Date.now()}`;
+}
+
+function meldung(text) {
+  $("meldung").textContent = text;
 }
 
 function typOf(karte) {
   return karte.typ ?? "karte";
 }
 
+function stateOf(id) {
+  return progress[id] ?? newCardState();
+}
+
 function validateDeck(data) {
-  if (!data || !Array.isArray(data.karten)) throw new Error("Kein gültiges Kartenset: 'karten' fehlt.");
+  if (!data || !Array.isArray(data.karten) || data.karten.length === 0) {
+    throw new Error("Kein gültiges Kartenset: 'karten' fehlt oder ist leer.");
+  }
   for (const k of data.karten) {
     if (!k.id || !k.frage) throw new Error("Jede Karte braucht id und frage.");
     const typ = typOf(k);
@@ -267,62 +384,111 @@ function validateDeck(data) {
   return data;
 }
 
-function stateOf(id) {
-  return progress[id] ?? newCardState();
+// ---------- Ansichten ----------
+
+const VIEWS = ["bib", "detail", "lernen", "zuordnen", "fertig"];
+
+function zeige(view) {
+  for (const v of VIEWS) $(v).classList.toggle("hidden", v !== view);
+  if (view !== "lernen" && view !== "fertig") $("badge").classList.add("hidden");
 }
 
+function renderBibliothek() {
+  const liste = $("sets");
+  liste.replaceChildren();
+  const ids = Object.keys(sets).sort((a, b) => sets[b].addedAt - sets[a].addedAt);
+  $("leer").classList.toggle("hidden", ids.length > 0);
+
+  const jetzt = Date.now();
+  for (const id of ids) {
+    const d = sets[id].data;
+    const faellig = d.karten.filter((k) => isDue(stateOf(k.id), jetzt)).length;
+    const gelernt = d.karten.filter((k) => (progress[k.id]?.reps ?? 0) > 0).length;
+    const prozent = Math.round((100 * gelernt) / d.karten.length);
+
+    const kachel = el("button", "tile");
+    kachel.append(
+      el("div", "tile-fach", d.fach ?? "Set"),
+      el("div", "tile-titel", d.name ?? id),
+      el("div", "muted", `${d.karten.length} Karten · ${faellig} fällig`)
+    );
+    const balken = el("div", "progress");
+    const fuellung = el("div");
+    fuellung.style.width = `${prozent}%`;
+    balken.append(fuellung);
+    kachel.append(balken);
+    kachel.addEventListener("click", () => zeigeDetail(id));
+    liste.append(kachel);
+  }
+  zeige("bib");
+}
+
+function zeigeDetail(id) {
+  aktuelleSetId = id;
+  deck = sets[id].data;
+  $("detail-titel").textContent = deck.name ?? id;
+  const quizAnzahl = deck.karten.filter((k) => typOf(k) === "quiz").length;
+  $("detail-info").textContent =
+    `${deck.fach ?? "Kein Fach"} · ${deck.karten.length} Karten` +
+    (quizAnzahl ? ` · davon ${quizAnzahl} Quiz` : "");
+  $("btn-loeschen").textContent = "Set löschen";
+  loeschBereit = false;
+  zeige("detail");
+}
+
+// ---------- Lernen ----------
+
 function buildQueue() {
-  const now = Date.now();
+  const jetzt = Date.now();
   queue = deck.karten
-    .filter((k) => uebenModus || isDue(stateOf(k.id), now))
+    .filter((k) => uebenModus || isDue(stateOf(k.id), jetzt))
     .map((k) => k.id);
   total = queue.length;
   done = 0;
 }
 
 function naechsteFaelligkeit() {
-  const now = Date.now();
-  const zukunft = deck.karten.map((k) => stateOf(k.id).due).filter((d) => d > now);
+  const jetzt = Date.now();
+  const zukunft = deck.karten.map((k) => stateOf(k.id).due).filter((d) => d > jetzt);
   if (zukunft.length === 0) return "";
   const next = new Date(Math.min(...zukunft));
   return `Nächste Karte fällig: ${next.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}`;
 }
 
-function zeige(abschnitt) {
-  for (const id of ["start", "lernen", "fertig"]) $(id).classList.toggle("hidden", id !== abschnitt);
-  $("zurueck-start").classList.toggle("hidden", abschnitt === "start");
-  $("badge").classList.toggle("hidden", !deck);
+function startLernen() {
+  uebenModus = false;
+  buildQueue();
+  showCard();
 }
 
 function showCard() {
   if (queue.length === 0) {
     $("fertig-text").textContent = "Alle Karten für heute erledigt.";
     $("fertig-next").textContent = naechsteFaelligkeit();
-    $("balken").style.width = "100%";
-    $("badge").textContent = "fertig";
     zeige("fertig");
+    $("badge").textContent = "fertig";
+    $("badge").classList.remove("hidden");
     return;
   }
   zeige("lernen");
   aktuelle = deck.karten.find((k) => k.id === queue[0]);
   quizBeantwortet = false;
 
+  $("lernen-titel").textContent = deck.name ?? "";
   $("fach").textContent = aktuelle.fach ?? deck.fach ?? "";
   $("frage").textContent = aktuelle.frage;
   $("antwort").classList.add("hidden");
   $("bewertung").classList.add("hidden");
   $("weiter").classList.add("hidden");
   $("aufdecken").classList.add("hidden");
-  $("optionen").innerHTML = "";
+  $("optionen").replaceChildren();
   $("optionen").classList.add("hidden");
 
   if (typOf(aktuelle) === "quiz") {
     aktuelle.optionen.forEach((text, i) => {
-      const b = document.createElement("button");
-      b.className = "option";
-      b.textContent = text;
+      const b = el("button", "option", text);
       b.addEventListener("click", () => quizAntwort(i));
-      $("optionen").appendChild(b);
+      $("optionen").append(b);
     });
     $("optionen").classList.remove("hidden");
   } else {
@@ -332,6 +498,7 @@ function showCard() {
 
   $("balken").style.width = `${(done / total) * 100}%`;
   $("badge").textContent = `${queue.length} offen`;
+  $("badge").classList.remove("hidden");
 }
 
 function reveal() {
@@ -361,31 +528,139 @@ function quizAntwort(i) {
 function grade(name) {
   const id = queue.shift();
   progress[id] = review(stateOf(id), name);
-  saveProgress();
+  saveJSON(PROGRESS_KEY, progress);
   done += 1;
-  // Falsche Antworten kommen in dieser Sitzung noch einmal dran.
-  if (name === "again") queue.push(id);
+  if (name === "again") queue.push(id); // falsche Antworten kommen in dieser Sitzung wieder
   showCard();
 }
 
-function startDeck(data) {
-  deck = validateDeck(data);
-  $("deckname").textContent = deck.name ?? "Set";
-  uebenModus = false;
-  buildQueue();
-  showCard();
+// ---------- Zuordnen-Spiel ----------
+
+function startZuordnen() {
+  const kandidaten = deck.karten.filter((k) => typOf(k) === "karte" && k.antwort.length <= 60);
+  if (kandidaten.length < 2) {
+    meldung("Zuordnen braucht mindestens 2 kurze Karten mit Antwort (max. 60 Zeichen).");
+    return;
+  }
+  restKarten = shuffle(kandidaten);
+  fehlerZaehler = 0;
+  gewaehlt = null;
+  zeige("zuordnen");
+  $("zuordnen-titel").textContent = deck.name ?? "";
+  naechsteRunde();
 }
+
+function naechsteRunde() {
+  if (restKarten.length === 0) {
+    $("fertig-text").textContent = `Geschafft! Fehler insgesamt: ${fehlerZaehler}`;
+    $("fertig-next").textContent = "Das Zuordnen zählt nicht in den Lernfortschritt.";
+    zeige("fertig");
+    $("badge").classList.add("hidden");
+    return;
+  }
+  const runde = restKarten.splice(0, 5);
+  const links = $("links");
+  const rechts = $("rechts");
+  links.replaceChildren();
+  rechts.replaceChildren();
+  $("zuordnen-status").textContent = `Noch ${restKarten.length + runde.length} Karten · Fehler: ${fehlerZaehler}`;
+
+  for (const k of runde) {
+    const b = el("button", "pair", k.frage);
+    b.dataset.id = k.id;
+    b.addEventListener("click", () => klickZuordnung("links", k.id, b));
+    links.append(b);
+  }
+  for (const k of shuffle(runde)) {
+    const b = el("button", "pair", k.antwort);
+    b.dataset.id = k.id;
+    b.addEventListener("click", () => klickZuordnung("rechts", k.id, b));
+    rechts.append(b);
+  }
+}
+
+function klickZuordnung(seite, id, knopf) {
+  if (knopf.disabled) return;
+
+  if (!gewaehlt) {
+    gewaehlt = { seite, id, knopf };
+    knopf.classList.add("gewaehlt");
+    return;
+  }
+  if (gewaehlt.seite === seite) {
+    // Auswahl wechseln auf der gleichen Seite
+    gewaehlt.knopf.classList.remove("gewaehlt");
+    gewaehlt = { seite, id, knopf };
+    knopf.classList.add("gewaehlt");
+    return;
+  }
+
+  const erst = gewaehlt;
+  erst.knopf.classList.remove("gewaehlt");
+  gewaehlt = null;
+
+  if (erst.id === id) {
+    erst.knopf.classList.add("richtig");
+    knopf.classList.add("richtig");
+    erst.knopf.disabled = true;
+    knopf.disabled = true;
+    const offen = document.querySelectorAll("#links .pair:not(:disabled)").length;
+    if (offen === 0) setTimeout(naechsteRunde, 700);
+  } else {
+    fehlerZaehler += 1;
+    erst.knopf.classList.add("falsch");
+    knopf.classList.add("falsch");
+    setTimeout(() => {
+      erst.knopf.classList.remove("falsch");
+      knopf.classList.remove("falsch");
+    }, 600);
+    $("zuordnen-status").textContent = `Noch ${restKarten.length + document.querySelectorAll("#links .pair:not(:disabled)").length} Karten · Fehler: ${fehlerZaehler}`;
+  }
+}
+
+// ---------- Ereignisse ----------
 
 $("import").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const datei = e.target.files[0];
+  e.target.value = "";
+  if (!datei) return;
   try {
-    startDeck(JSON.parse(await file.text()));
+    const data = validateDeck(JSON.parse(await datei.text()));
+    const id = data.id ?? slug(data.name ?? datei.name);
+    sets[id] = { data: { ...data, id }, addedAt: Date.now() };
+    saveJSON(SETS_KEY, sets);
+    meldung("");
+    renderBibliothek();
   } catch (err) {
-    alert(err.message);
+    meldung(err.message);
   }
 });
 
+$("zurueck-bib").addEventListener("click", renderBibliothek);
+$("detail-zurueck").addEventListener("click", renderBibliothek);
+$("btn-lernen").addEventListener("click", startLernen);
+$("btn-zuordnen").addEventListener("click", startZuordnen);
+
+let loeschBereit = false;
+$("btn-loeschen").addEventListener("click", () => {
+  const b = $("btn-loeschen");
+  if (!loeschBereit) {
+    loeschBereit = true;
+    b.textContent = "Wirklich löschen?";
+    setTimeout(() => {
+      loeschBereit = false;
+      b.textContent = "Set löschen";
+    }, 3000);
+    return;
+  }
+  delete sets[aktuelleSetId];
+  saveJSON(SETS_KEY, sets);
+  loeschBereit = false;
+  renderBibliothek();
+});
+
+$("lernen-zurueck").addEventListener("click", () => zeigeDetail(aktuelleSetId));
+$("zuordnen-zurueck").addEventListener("click", () => zeigeDetail(aktuelleSetId));
 $("aufdecken").addEventListener("click", reveal);
 document.querySelectorAll("#bewertung button").forEach((b) =>
   b.addEventListener("click", () => grade(b.dataset.grade))
@@ -396,11 +671,7 @@ $("ueben").addEventListener("click", () => {
   buildQueue();
   showCard();
 });
-$("zurueck-start").addEventListener("click", () => {
-  deck = null;
-  $("import").value = "";
-  zeige("start");
-});
+$("fertig-zurueck").addEventListener("click", () => zeigeDetail(aktuelleSetId));
 
 // Tastatur: Leertaste zeigt die Antwort, 1 bis 4 bewerten bzw. Quiz-Option wählen.
 document.addEventListener("keydown", (e) => {
@@ -419,6 +690,8 @@ document.addEventListener("keydown", (e) => {
     if (map[e.code]) grade(map[e.code]);
   }
 });
+
+renderBibliothek();
 
 </script>
 </body>
