@@ -546,7 +546,8 @@ function startZuordnen() {
   fehlerZaehler = 0;
   gewaehlt = null;
   zeige("zuordnen");
-  $("zuordnen-titel").textContent = deck.name ?? "";
+  const zt = document.getElementById("zuordnen-titel");
+  if (zt) zt.textContent = deck.name ?? "";
   naechsteRunde();
 }
 
@@ -636,7 +637,6 @@ $("import").addEventListener("change", async (e) => {
   }
 });
 
-$("zurueck-bib").addEventListener("click", renderBibliothek);
 $("detail-zurueck").addEventListener("click", renderBibliothek);
 $("btn-lernen").addEventListener("click", startLernen);
 $("btn-zuordnen").addEventListener("click", startZuordnen);
